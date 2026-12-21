@@ -1,0 +1,35 @@
+name: Verify published action
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create a consumer document
+        shell: bash
+        run: |
+          mkdir smoke
+          cat > smoke/example.md <<'EOF'
+          <!-- mdtest: run id=downloaded-action -->
+          ~~~bash
+          echo "$GITHUB_RUN_ID" > smoke/executed
+          echo "hello from mdtest"
+          ~~~
+
+          <!-- mdtest: expect -->
+          ~~~text
+          hello from mdtest
+          ~~~
+          EOF
+      - uses: rumvid/mdtest@v1
+        with:
+          paths: README.md smoke/
+      - name: Verify execution in this workflow run
+        shell: bash
+        run: test "$(cat smoke/executed)" = "$GITHUB_RUN_ID"

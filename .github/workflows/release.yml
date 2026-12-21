@@ -23,9 +23,22 @@ jobs:
           path: dist
           merge-multiple: true
       - run: dotnet pack src/MdTest.Cli -c Release -o packages -p:Version="${GITHUB_REF_NAME#v}"
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
+      - name: Publish native executables
+        run: |
+          for name in linux-x64 linux-arm64 osx-arm64 win-x64.exe; do
+            test -s "dist/mdtest-$name"
+          done
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes \
+            --title "mdtest $GITHUB_REF_NAME" \
+            --notes 'Run opt-in Markdown shell tests with `rumvid/mdtest@v1` or download the executable for your platform. On Linux and macOS, run `chmod +x mdtest-*` on the downloaded executable. No .NET runtime is required.'
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+      - name: Publish .NET tool when configured
+        run: |
+          if [[ -n "$NUGET_API_KEY" ]]; then
+            dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+          else
+            echo "NuGet publication skipped because NUGET_API_KEY is unset."
+          fi
         env:
           NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}

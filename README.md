@@ -93,6 +93,6 @@ The action accepts whitespace-separated paths. Pin an exact release tag for repr
 
 ## Release
 
-Push a tag such as `v1.0.0` with the NUGET_API_KEY repository secret configured. The workflow tests and publishes four native executables and the .NET tool. Maintain the v1 ref separately. For local builds use `dotnet publish src/MdTest.Cli -c Release -r win-x64` with the platform's native build tools or `dotnet pack src/MdTest.Cli -c Release -o artifacts` for the portable tool.
+Push a tag such as `v1.0.0` to test and publish the four native executables. Set the NUGET_API_KEY repository secret to also publish the .NET tool. Maintain the v1 ref separately and run the **Verify published action** workflow after updating it. For local builds use `dotnet publish src/MdTest.Cli -c Release -r win-x64` with the platform's native build tools or `dotnet pack src/MdTest.Cli -c Release -o artifacts` for the portable tool.
 
 MIT licensed.
