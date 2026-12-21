@@ -12,10 +12,29 @@ inputs:
 runs:
   using: composite
   steps:
-    - shell: pwsh
+    # Keep the token out of the process that executes Markdown examples.
+    - name: Resolve mdtest release
+      id: release
+      shell: pwsh
       env:
         PROJECT: ${{ github.action_repository }}
         REF: ${{ github.action_ref }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $tag = $env:REF
+        if ($tag -match '^v[0-9]+$') {
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN" }
+          $releases = Invoke-RestMethod "$env:GITHUB_API_URL/repos/$env:PROJECT/releases?per_page=100" -Headers $headers
+          $tag = ($releases | Where-Object { !$_.draft -and !$_.prerelease -and $_.tag_name.StartsWith("$env:REF.") } | Select-Object -First 1).tag_name
+        }
+        if ($tag -notmatch '^v\d+\.\d+\.\d+(-[\w.-]+)?$') { throw "No matching release for $env:REF" }
+        "tag=$tag" >> $env:GITHUB_OUTPUT
+    - name: Run Markdown tests
+      shell: pwsh
+      env:
+        PROJECT: ${{ github.action_repository }}
+        RELEASE_TAG: ${{ steps.release.outputs.tag }}
         INPUT_PATHS: ${{ inputs.paths }}
       run: |
         $ErrorActionPreference = 'Stop'
@@ -26,12 +45,7 @@ runs:
           Windows-X64 { 'win-x64.exe' }
           default { throw "Unsupported runner: $_" }
         }
-        $tag = $env:REF
-        if ($tag -match '^v[0-9]+$') {
-          $releases = Invoke-RestMethod "$env:GITHUB_API_URL/repos/$env:PROJECT/releases?per_page=100"
-          $tag = ($releases | Where-Object { !$_.draft -and !$_.prerelease -and $_.tag_name.StartsWith("$env:REF.") } | Select-Object -First 1).tag_name
-        }
-        if ($tag -notmatch '^v\d+\.\d+\.\d+(-[\w.-]+)?$') { throw "No matching release for $env:REF" }
+        $tag = $env:RELEASE_TAG
         Write-Host "Installing mdtest $tag for $rid"
         $dir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP (New-Guid))
         $exe = Join-Path $dir.FullName "mdtest-$rid"
