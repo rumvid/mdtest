@@ -23,13 +23,24 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test -c Release
-      - run: dotnet publish src/MdTest.Cli -c Release -r ${{ matrix.rid }} -p:PublishAot=true -o native
+      - name: Publish native executable
+        shell: bash
+        run: |
+          version=()
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v*.*.* ]]; then
+            version=("-p:Version=${GITHUB_REF_NAME#v}")
+          fi
+          dotnet publish src/MdTest.Cli -c Release -r ${{ matrix.rid }} -p:PublishAot=true "${version[@]}" -o native
       - name: Test native binary on README and shell fixtures
         shell: bash
         run: |
           mkdir dist
           exe=dist/mdtest-${{ matrix.rid }}${{ matrix.ext }}
           cp native/mdtest${{ matrix.ext }} "$exe"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            reported=$("$exe" --version)
+            [[ "$reported" == "${GITHUB_REF_NAME#v}"* ]]
+          fi
           "$exe" run README.md tests/MdTest.Tests/Fixtures --format json --report results.json
       - uses: actions/upload-artifact@v4
         with:

@@ -1,31 +1,57 @@
-# mdtest
+# ![mdtest logo](https://raw.githubusercontent.com/rumvid/mdtest/main/docs/mdtest.svg) mdtest
 
-Run the shell examples in your Markdown and find stale instructions before a reader does. Only fenced blocks marked with a standalone HTML comment run. The comments stay invisible in rendered docs.
+[![GitHub Actions · mdtest v1](https://img.shields.io/badge/GitHub_Actions-mdtest%40v1-208a61?logo=githubactions&logoColor=white)](https://github.com/rumvid/mdtest#github-actions)
+[![Install MdTest.Cli](https://img.shields.io/nuget/v/MdTest.Cli?logo=nuget&label=NuGet)](https://www.nuget.org/packages/MdTest.Cli/)
+[![Download native binaries](https://img.shields.io/github/v/release/rumvid/mdtest?logo=github&label=Download)](https://github.com/rumvid/mdtest/releases/latest)
+[![CI](https://github.com/rumvid/mdtest/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rumvid/mdtest/actions/workflows/ci.yml)
 
-## Try it
+**Test the shell commands in your documentation.** mdtest runs marked examples, compares their output with the text your readers see, and points to the failing line on a pull request. Unmarked code blocks never run.
 
-With the .NET 10 SDK, run these commands from the checkout.
+## GitHub Actions
 
-```sh
-dotnet test
-dotnet run --project src/MdTest.Cli -- list README.md
-dotnet run --project src/MdTest.Cli -- run README.md
+Save this workflow as `.github/workflows/docs.yml`. It checks your README on pushes and pull requests. The action downloads a native executable, so the runner needs no .NET setup.
+
+```yaml
+name: Test documentation
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: rumvid/mdtest@v1
+        with:
+          paths: README.md
 ```
 
-Install [MdTest.Cli from NuGet](https://www.nuget.org/packages/MdTest.Cli/) with the .NET 10 SDK. The executable is `mdtest`.
+The optional `paths` input accepts whitespace-separated files and directories. Use `README.md docs/` to include a documentation tree, or omit the input to scan the checkout recursively. Use `rumvid/mdtest@v1.0.1` to pin the [exact release](https://github.com/rumvid/mdtest/releases/tag/v1.0.1).
 
-```sh
-dotnet tool install -g MdTest.Cli
-mdtest run README.md
+The action supports Linux x64 and ARM64, macOS ARM64, and Windows x64. Self-hosted runners need PowerShell 7 (`pwsh`) and the shells used in the examples.
+
+**Treat Markdown changes like code changes.** Commands inherit the runner’s permissions, environment and network access. Use disposable runners with minimal permissions and no secrets for pull requests. Avoid running untrusted checkouts under `pull_request_target`. Reports can include commands and captured output.
+
+## Mark a test
+
+Copy this example into your README. The HTML comments stay hidden when GitHub renders the page.
+
+````markdown
+<!-- mdtest: run id=greeting timeout=10s -->
+```bash
+echo "hello world"
 ```
 
-Alternatively, download the matching executable from [GitHub Releases](https://github.com/rumvid/mdtest/releases) and rename it to `mdtest` (`mdtest.exe` on Windows). On Unix run `chmod +x mdtest`.
+<!-- mdtest: expect match=trimmed -->
+```text
+hello world
+```
+````
 
-## A working example
+The same test runs below in [mdtest’s own CI](https://github.com/rumvid/mdtest/actions/workflows/ci.yml).
 
-The following is both an example and a test that runs in this repository's CI. View the Markdown source to see the directives.
-
-<!-- mdtest: run id=greeting timeout=10s expect-contains="hello" -->
+<!-- mdtest: run id=greeting timeout=10s -->
 ```bash
 echo "hello world"
 ```
@@ -35,30 +61,41 @@ echo "hello world"
 hello world
 ```
 
-Copy this syntax into another document.
+A mismatch fails the job and produces a file and line annotation. The GitHub job summary includes timings, skipped tests and expandable output differences.
 
-````markdown
-<!-- mdtest: run id=version expect-regex="v\d+" -->
+## Install locally
+
+With the .NET 10 SDK, install [MdTest.Cli](https://www.nuget.org/packages/MdTest.Cli/) and run `mdtest`.
+
 ```sh
-echo v1.2.3
+dotnet tool install -g MdTest.Cli
+mdtest list README.md
+mdtest run README.md
 ```
 
-<!-- mdtest: expect -->
-```text
-v1.2.3
-```
-````
+For a standalone executable, download the build for your platform from [GitHub Releases](https://github.com/rumvid/mdtest/releases/latest).
+
+| Platform | Download |
+| --- | --- |
+| Linux x64 | [mdtest-linux-x64](https://github.com/rumvid/mdtest/releases/latest/download/mdtest-linux-x64) |
+| Linux ARM64 | [mdtest-linux-arm64](https://github.com/rumvid/mdtest/releases/latest/download/mdtest-linux-arm64) |
+| macOS ARM64 | [mdtest-osx-arm64](https://github.com/rumvid/mdtest/releases/latest/download/mdtest-osx-arm64) |
+| Windows x64 | [mdtest-win-x64.exe](https://github.com/rumvid/mdtest/releases/latest/download/mdtest-win-x64.exe) |
+
+Rename the download to `mdtest` or `mdtest.exe` and place it on your PATH. On Linux and macOS, run `chmod +x mdtest` first.
 
 ## Usage
 
-```text
-mdtest list [paths...] [--filter glob-or-id]
-mdtest run [paths...] [--filter glob-or-id] [--dry-run] [--fail-fast]
-           [--timeout 60s] [--format console|markdown|json|junit] [--report file]
-           [--github-annotations [true|false]] [--github-summary [true|false]]
+```sh
+mdtest list README.md
+mdtest run README.md --dry-run
+mdtest run README.md --filter greeting --timeout 30s --fail-fast
+mdtest run README.md --format junit --report results.xml
 ```
 
 Paths default to the current tree. Directories include Markdown files recursively, excluding linked directories and .git, bin, obj, artifacts and node_modules. Use forward slashes in quoted filters such as `'docs/**/*.md'`. Filters match paths relative to the invocation directory or IDs. Only selected steps run, including within sessions. List and dry-run parse without executing. Reports go to stdout unless a file is specified. Exit codes are 0 for success (including skips), 1 for failed checks or timeouts and 2 for usage, configuration or parse errors.
+
+Use `--format` with `console`, `markdown`, `json` or `junit`. GitHub Actions automatically enables annotations and writes a summary when `GITHUB_STEP_SUMMARY` is set. To disable either from the CLI, pass `--github-annotations false` or `--github-summary false`.
 
 ## Directives
 
@@ -80,28 +117,16 @@ Trimmed matching converts line endings to LF and strips outer whitespace. Exact 
 
 Supported shells are bash and sh (Git Bash on Windows), pwsh or powershell (PowerShell 7 with Windows PowerShell fallback), and cmd or bat (Windows only). Use noninteractive scripts that finish their foreground work before returning. Each example gets a separate process unless it names a session.
 
-## GitHub Actions
+## Build and test
 
-This example requires a published v1 release and a matching v1 ref.
+Run these commands from the repository root with the .NET 10 SDK.
 
-```yaml
-permissions:
-  contents: read
-steps:
-  - uses: actions/checkout@v4
-  - uses: rumvid/mdtest@v1
-    with:
-      paths: README.md docs/
+```sh
+dotnet test -c Release
+dotnet run --project src/MdTest.Cli -- run README.md
+dotnet pack src/MdTest.Cli -c Release -o artifacts
 ```
 
-The action accepts whitespace-separated paths. Pin an exact release tag for reproducibility. GitHub Actions enables inline errors automatically. When GITHUB_STEP_SUMMARY is set, mdtest appends a Markdown report. Pass `--github-annotations false` or `--github-summary false` to disable either.
+The [release workflow](https://github.com/rumvid/mdtest/actions/workflows/release.yml) builds native executables, publishes the tool through NuGet Trusted Publishing and verifies a clean global install. The [action verification workflow](https://github.com/rumvid/mdtest/actions/workflows/verify-action.yml) tests the published action on all four platforms.
 
-**Run trusted documents only.** Examples have the runner's permissions, environment and network access. Use disposable runners with minimal permissions and no secrets for pull requests. Avoid running untrusted checkouts under pull_request_target. Reports can include commands and captured output.
-
-## Release
-
-Push a tag such as `v1.0.0` to test and publish the four native executables and the NuGet tool. Maintain the v1 ref separately and run the **Verify published action** workflow after updating it. For local builds use `dotnet publish src/MdTest.Cli -c Release -r win-x64` with the platform's native build tools or `dotnet pack src/MdTest.Cli -c Release -o artifacts` for the portable tool.
-
-Configure [NuGet Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) for `rumvid/mdtest`, workflow `release.yml`, package `MdTest.Cli`, with no environment. Set the GitHub Actions repository variable `NUGET_USER` to the NuGet profile name. The **Release** workflow also accepts an existing release tag on manual runs from main. It tests the package without publishing unless the publish checkbox is selected.
-
-MIT licensed.
+[MIT license](https://github.com/rumvid/mdtest/blob/main/LICENSE)

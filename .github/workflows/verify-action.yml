@@ -33,3 +33,28 @@ jobs:
       - name: Verify execution in this workflow run
         shell: bash
         run: test "$(cat smoke/executed)" = "$GITHUB_RUN_ID"
+  pinned:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the exact Marketplace release
+        uses: rumvid/mdtest@v1.0.1
+        with:
+          paths: README.md
+      - name: Create an intentional output mismatch
+        run: |
+          cat > mismatch.md <<'EOF'
+          <!-- mdtest: run id=wrong-output expect-contains=expected -->
+          ~~~bash
+          touch executed
+          echo actual
+          ~~~
+          EOF
+      - name: Confirm mismatched output fails the action
+        id: mismatch
+        continue-on-error: true
+        uses: rumvid/mdtest@v1.0.1
+        with:
+          paths: mismatch.md
+      - name: Check that the test ran and failed
+        run: test -f executed && test "${{ steps.mismatch.outcome }}" = failure

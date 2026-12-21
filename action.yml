@@ -1,9 +1,14 @@
-name: mdtest
-description: Execute marked Markdown examples using the matching mdtest release
+name: mdtest Markdown Tester
+author: rumvid
+description: Run opt-in shell examples in Markdown, check their output and exit codes, and annotate failures on pull requests.
+branding:
+  icon: check-square
+  color: green
 inputs:
   paths:
-    description: Whitespace-separated files or directories
-    default: .
+    description: Space-separated Markdown files or directories to scan recursively
+    required: false
+    default: '.'
 runs:
   using: composite
   steps:
@@ -27,6 +32,7 @@ runs:
           $tag = ($releases | Where-Object { !$_.draft -and !$_.prerelease -and $_.tag_name.StartsWith("$env:REF.") } | Select-Object -First 1).tag_name
         }
         if ($tag -notmatch '^v\d+\.\d+\.\d+(-[\w.-]+)?$') { throw "No matching release for $env:REF" }
+        Write-Host "Installing mdtest $tag for $rid"
         $dir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP (New-Guid))
         $exe = Join-Path $dir.FullName "mdtest-$rid"
         Invoke-WebRequest "$env:GITHUB_SERVER_URL/$env:PROJECT/releases/download/$tag/mdtest-$rid" -OutFile $exe
