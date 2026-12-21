@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MdTest.Cli/MdTest.Cli.csproj" />
+    <Project Path="src/MdTest.Core/MdTest.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MdTest.Tests/MdTest.Tests.csproj" />
+  </Folder>
+</Solution>

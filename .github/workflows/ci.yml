@@ -1,0 +1,49 @@
+name: CI
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, rid: linux-x64 }
+          - { os: ubuntu-24.04-arm, rid: linux-arm64 }
+          - { os: macos-15, rid: osx-arm64 }
+          - { os: windows-2022, rid: win-x64, ext: '.exe' }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test -c Release
+      - run: dotnet publish src/MdTest.Cli -c Release -r ${{ matrix.rid }} -p:PublishAot=true -o native
+      - name: Test native binary on README and shell fixtures
+        shell: bash
+        run: |
+          mkdir dist
+          exe=dist/mdtest-${{ matrix.rid }}${{ matrix.ext }}
+          cp native/mdtest${{ matrix.ext }} "$exe"
+          "$exe" run README.md tests/MdTest.Tests/Fixtures --format json --report results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mdtest-${{ matrix.rid }}
+          path: dist/*
+          if-no-files-found: error
+  tool:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: |
+          dotnet pack src/MdTest.Cli -c Release -o artifacts
+          dotnet tool install --tool-path tools --source artifacts mdtest
+          tools/mdtest run README.md

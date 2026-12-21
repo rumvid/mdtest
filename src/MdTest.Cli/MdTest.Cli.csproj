@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>mdtest</AssemblyName>
+    <RootNamespace>MdTest.Cli</RootNamespace>
+    <PublishAot Condition="'$(RuntimeIdentifier)' != ''">true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackAsTool Condition="'$(PublishAot)' != 'true'">true</PackAsTool>
+    <ToolCommandName>mdtest</ToolCommandName>
+    <PackageId>mdtest</PackageId>
+    <Authors>mdtest contributors</Authors>
+    <Description>Test opt-in shell examples in Markdown locally and in GitHub Actions.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MdTest.Core/MdTest.Core.csproj" />
+    <PackageReference Include="System.CommandLine" Version="2.0.16" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>
