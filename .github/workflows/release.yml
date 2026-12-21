@@ -1,11 +1,22 @@
 name: Release
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing GitHub release tag
+        required: true
+        type: string
+      publish_tool:
+        description: Publish the tested tool to NuGet.org
+        type: boolean
+        default: false
   push:
     tags: ['v*.*.*']
 permissions:
   contents: read
 jobs:
   build:
+    if: github.event_name == 'push'
     uses: ./.github/workflows/ci.yml
   publish:
     needs: build
@@ -14,15 +25,11 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
       - uses: actions/download-artifact@v4
         with:
           pattern: mdtest-*
           path: dist
           merge-multiple: true
-      - run: dotnet pack src/MdTest.Cli -c Release -o packages -p:Version="${GITHUB_REF_NAME#v}"
       - name: Publish native executables
         run: |
           for name in linux-x64 linux-arm64 osx-arm64 win-x64.exe; do
@@ -33,12 +40,91 @@ jobs:
             --notes 'Run opt-in Markdown shell tests with `rumvid/mdtest@v1` or download the executable for your platform. On Linux and macOS, run `chmod +x mdtest-*` on the downloaded executable. No .NET runtime is required.'
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Publish .NET tool when configured
-        run: |
-          if [[ -n "$NUGET_API_KEY" ]]; then
-            dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
-          else
-            echo "NuGet publication skipped because NUGET_API_KEY is unset."
-          fi
+  package:
+    needs: publish
+    if: |
+      !cancelled() && (needs.publish.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Validate release
+        id: version
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]]
+          test "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft -q .isDraft)" = false
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Pack tagged source and test a global install
+        run: |
+          # The first native release predates the NuGet package ID change.
+          if [[ "$TAG" == v1.0.0 ]]; then
+            sed -i 's/dotnet tool install -g mdtest/dotnet tool install -g MdTest.Cli/; /## Release/,$d' README.md
+          fi
+          dotnet pack src/MdTest.Cli -c Release -o packages -p:Version="${TAG#v}" \
+            -p:PackageId=MdTest.Cli -p:PackageProjectUrl="https://github.com/$GITHUB_REPOSITORY" \
+            -p:RepositoryUrl="https://github.com/$GITHUB_REPOSITORY" -p:RepositoryType=git
+          dotnet tool install -g MdTest.Cli --version "${TAG#v}" --source packages
+          "$HOME/.dotnet/tools/mdtest" run README.md tests/MdTest.Tests/Fixtures
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuget-tool
+          path: packages/MdTest.Cli.*.nupkg
+          if-no-files-found: error
+  nuget:
+    needs: package
+    if: |
+      !cancelled() && needs.package.result == 'success' &&
+      (github.event_name == 'push' || inputs.publish_tool)
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nuget-tool
+          path: packages
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Publish to NuGet.org
+        run: dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+  verify:
+    needs: [package, nuget]
+    if: "!cancelled() && needs.nuget.result == 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install the public package after indexing
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          for attempt in {1..60}; do
+            if dotnet tool install -g MdTest.Cli --version "$VERSION" --no-http-cache --source https://api.nuget.org/v3/index.json; then
+              break
+            fi
+            sleep 15
+          done
+          printf '<!-- mdtest: run expect-contains=hello -->\n~~~bash\necho hello\n~~~\n' > example.md
+          "$HOME/.dotnet/tools/mdtest" run example.md

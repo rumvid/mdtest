@@ -7,7 +7,11 @@
     <IsAotCompatible>true</IsAotCompatible>
     <PackAsTool Condition="'$(PublishAot)' != 'true'">true</PackAsTool>
     <ToolCommandName>mdtest</ToolCommandName>
-    <PackageId>mdtest</PackageId>
+    <PackageId>MdTest.Cli</PackageId>
+    <PackageProjectUrl>https://github.com/rumvid/mdtest</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/rumvid/mdtest</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>markdown;testing;documentation;cli;github-actions</PackageTags>
     <Authors>mdtest contributors</Authors>
     <Description>Test opt-in shell examples in Markdown locally and in GitHub Actions.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

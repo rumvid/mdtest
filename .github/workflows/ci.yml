@@ -45,5 +45,5 @@ jobs:
           dotnet-version: 10.0.x
       - run: |
           dotnet pack src/MdTest.Cli -c Release -o artifacts
-          dotnet tool install --tool-path tools --source artifacts mdtest
-          tools/mdtest run README.md
+          dotnet tool install -g MdTest.Cli --source artifacts
+          "$HOME/.dotnet/tools/mdtest" run README.md

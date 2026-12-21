@@ -12,7 +12,14 @@ dotnet run --project src/MdTest.Cli -- list README.md
 dotnet run --project src/MdTest.Cli -- run README.md
 ```
 
-After publication, install with `dotnet tool install -g mdtest` or download the matching executable from GitHub Releases and rename it to `mdtest` (`mdtest.exe` on Windows). On Unix run `chmod +x mdtest`.
+Install the .NET 10 tool from NuGet once published. The package ID is `MdTest.Cli` and the executable is `mdtest`.
+
+```sh
+dotnet tool install -g MdTest.Cli
+mdtest run README.md
+```
+
+Alternatively, download the matching executable from [GitHub Releases](https://github.com/rumvid/mdtest/releases) and rename it to `mdtest` (`mdtest.exe` on Windows). On Unix run `chmod +x mdtest`.
 
 ## A working example
 
@@ -93,6 +100,8 @@ The action accepts whitespace-separated paths. Pin an exact release tag for repr
 
 ## Release
 
-Push a tag such as `v1.0.0` to test and publish the four native executables. Set the NUGET_API_KEY repository secret to also publish the .NET tool. Maintain the v1 ref separately and run the **Verify published action** workflow after updating it. For local builds use `dotnet publish src/MdTest.Cli -c Release -r win-x64` with the platform's native build tools or `dotnet pack src/MdTest.Cli -c Release -o artifacts` for the portable tool.
+Push a tag such as `v1.0.0` to test and publish the four native executables and the NuGet tool. Maintain the v1 ref separately and run the **Verify published action** workflow after updating it. For local builds use `dotnet publish src/MdTest.Cli -c Release -r win-x64` with the platform's native build tools or `dotnet pack src/MdTest.Cli -c Release -o artifacts` for the portable tool.
+
+Configure [NuGet Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) for `rumvid/mdtest`, workflow `release.yml`, package `MdTest.Cli`, with no environment. Set the GitHub Actions repository variable `NUGET_USER` to the NuGet profile name. The **Release** workflow also accepts an existing release tag on manual runs from main. It tests the package without publishing unless the publish checkbox is selected.
 
 MIT licensed.
