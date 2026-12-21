@@ -1,6 +1,6 @@
 # ![mdtest logo](https://raw.githubusercontent.com/rumvid/mdtest/main/docs/mdtest.svg) mdtest
 
-[![GitHub Actions · mdtest v1](https://img.shields.io/badge/GitHub_Actions-mdtest%40v1-208a61?logo=githubactions&logoColor=white)](https://github.com/rumvid/mdtest#github-actions)
+[![GitHub Marketplace · mdtest](https://img.shields.io/badge/GitHub_Marketplace-mdtest-208a61?logo=github&logoColor=white)](https://github.com/marketplace/actions/mdtest-markdown-tester)
 [![Install MdTest.Cli](https://img.shields.io/nuget/v/MdTest.Cli?logo=nuget&label=NuGet)](https://www.nuget.org/packages/MdTest.Cli/)
 [![Download native binaries](https://img.shields.io/github/v/release/rumvid/mdtest?logo=github&label=Download)](https://github.com/rumvid/mdtest/releases/latest)
 [![CI](https://github.com/rumvid/mdtest/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rumvid/mdtest/actions/workflows/ci.yml)
@@ -9,7 +9,7 @@
 
 ## GitHub Actions
 
-Save this workflow as `.github/workflows/docs.yml`. It checks your README on pushes and pull requests. The action downloads a native executable, so the runner needs no .NET setup.
+Find [mdtest Markdown Tester on GitHub Marketplace](https://github.com/marketplace/actions/mdtest-markdown-tester) or save this workflow as `.github/workflows/docs.yml`. It checks your README on pushes and pull requests. The action downloads a native executable, so the runner needs no .NET setup.
 
 ```yaml
 name: Test documentation

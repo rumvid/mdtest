@@ -34,7 +34,11 @@ jobs:
         shell: bash
         run: test "$(cat smoke/executed)" = "$GITHUB_RUN_ID"
   pinned:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Test the exact Marketplace release
@@ -42,6 +46,7 @@ jobs:
         with:
           paths: README.md
       - name: Create an intentional output mismatch
+        shell: bash
         run: |
           cat > mismatch.md <<'EOF'
           <!-- mdtest: run id=wrong-output expect-contains=expected -->
@@ -57,4 +62,5 @@ jobs:
         with:
           paths: mismatch.md
       - name: Check that the test ran and failed
+        shell: bash
         run: test -f executed && test "${{ steps.mismatch.outcome }}" = failure
