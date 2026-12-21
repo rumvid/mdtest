@@ -12,7 +12,7 @@ dotnet run --project src/MdTest.Cli -- list README.md
 dotnet run --project src/MdTest.Cli -- run README.md
 ```
 
-Install the .NET 10 tool from NuGet once published. The package ID is `MdTest.Cli` and the executable is `mdtest`.
+Install [MdTest.Cli from NuGet](https://www.nuget.org/packages/MdTest.Cli/) with the .NET 10 SDK. The executable is `mdtest`.
 
 ```sh
 dotnet tool install -g MdTest.Cli

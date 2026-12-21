@@ -112,7 +112,7 @@ jobs:
     needs: [package, nuget]
     if: "!cancelled() && needs.nuget.result == 'success'"
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 70
     steps:
       - uses: actions/setup-dotnet@v4
         with:
@@ -121,11 +121,14 @@ jobs:
         env:
           VERSION: ${{ needs.package.outputs.version }}
         run: |
-          for attempt in {1..60}; do
-            if dotnet tool install -g MdTest.Cli --version "$VERSION" --no-http-cache --source https://api.nuget.org/v3/index.json; then
-              break
+          # NuGet can take up to an hour to validate and index a new version.
+          deadline=$((SECONDS + 3900))
+          until dotnet tool install -g MdTest.Cli --version "$VERSION" --no-http-cache --source https://api.nuget.org/v3/index.json; do
+            if (( SECONDS >= deadline )); then
+              echo "::error::Could not install MdTest.Cli $VERSION from NuGet.org after 65 minutes"
+              exit 1
             fi
-            sleep 15
+            sleep 30
           done
           printf '<!-- mdtest: run expect-contains=hello -->\n~~~bash\necho hello\n~~~\n' > example.md
           "$HOME/.dotnet/tools/mdtest" run example.md
