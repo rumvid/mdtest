@@ -70,10 +70,11 @@ jobs:
         run: |
           # The first native release predates the NuGet package ID change.
           if [[ "$TAG" == v1.0.0 ]]; then
+            sed -i 's|<PackageId>mdtest</PackageId>|<PackageId>MdTest.Cli</PackageId>|' src/MdTest.Cli/MdTest.Cli.csproj
             sed -i 's/dotnet tool install -g mdtest/dotnet tool install -g MdTest.Cli/; /## Release/,$d' README.md
           fi
           dotnet pack src/MdTest.Cli -c Release -o packages -p:Version="${TAG#v}" \
-            -p:PackageId=MdTest.Cli -p:PackageProjectUrl="https://github.com/$GITHUB_REPOSITORY" \
+            -p:PackageProjectUrl="https://github.com/$GITHUB_REPOSITORY" \
             -p:RepositoryUrl="https://github.com/$GITHUB_REPOSITORY" -p:RepositoryType=git
           dotnet tool install -g MdTest.Cli --version "${TAG#v}" --source packages
           "$HOME/.dotnet/tools/mdtest" run README.md tests/MdTest.Tests/Fixtures
